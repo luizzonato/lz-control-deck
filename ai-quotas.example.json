@@ -1,0 +1,37 @@
+{
+  "claude": {
+    "plan": "Team",
+    "sessionUsedPct": 0,
+    "sessionResetAt": null,
+    "weeklyUsedPct": 0,
+    "weeklyResetAt": null,
+    "tokensPerPct5h": 120000,
+    "baseLocalTokens5h": 0,
+    "updatedAt": null
+  },
+  "gemini": {
+    "plan": "PRO",
+    "sessionUsedPct": 0,
+    "sessionResetAt": null,
+    "weeklyUsedPct": 0,
+    "weeklyResetAt": null,
+    "updatedAt": null
+  },
+  "antigravity": {
+    "gemini": {
+      "fiveHourRemainingPct": 100,
+      "fiveHourResetAt": null,
+      "weeklyRemainingPct": 100,
+      "weeklyResetAt": null
+    },
+    "claudeGpt": {
+      "fiveHourRemainingPct": 100,
+      "fiveHourResetAt": null,
+      "weeklyRemainingPct": 100,
+      "weeklyResetAt": null
+    },
+    "tokensPerPct5h": 80000,
+    "baseLocalTokens5h": 0,
+    "updatedAt": null
+  }
+}

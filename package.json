@@ -1,0 +1,29 @@
+{
+  "name": "lz-control-deck",
+  "version": "2.0.0",
+  "description": "Transforme um celular Android antigo em um Stream Deck + Monitor de Sistema + Central de Aprovação de Agentes de IA (com sincronização bidirecional via Bot do Telegram) — 100% Node.js nativo, zero dependências externas.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "stream-deck",
+    "android",
+    "adb",
+    "pwa",
+    "nodejs",
+    "zero-dependencies",
+    "telegram-bot",
+    "ai-agents",
+    "claude",
+    "gemini",
+    "antigravity",
+    "system-monitor",
+    "sse"
+  ],
+  "author": "Luiz Zonato",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

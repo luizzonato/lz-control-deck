@@ -1,0 +1,13 @@
+# Segredos e configurações locais da máquina
+.env
+config.json
+ai-quotas.json
+SYNC_*.md
+
+# Ícones privados/corporativos locais
+public/icons/pamc.png
+public/icons/central.png
+
+# Node / Logs
+node_modules/
+*.log

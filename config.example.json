@@ -1,0 +1,136 @@
+{
+  "port": 3333,
+  "phonePort": 3000,
+  "pcName": null,
+  "quickActions": [
+    "vscode",
+    "terminal",
+    "chrome",
+    "lock_pc"
+  ],
+  "shortcuts": [
+    {
+      "id": "antigravity",
+      "label": "Antigravity",
+      "subtitle": "Agente IA",
+      "iconImg": "/icons/antigravity.png",
+      "glow": "#00e5ff",
+      "processName": "Antigravity.exe",
+      "command": "%LOCALAPPDATA%\\Programs\\Antigravity\\Antigravity.exe"
+    },
+    {
+      "id": "claude",
+      "label": "Claude",
+      "subtitle": "Assistente IA",
+      "iconImg": "/icons/claude.png",
+      "glow": "#ff8c66",
+      "processName": "claude.exe",
+      "fallbackUrl": "https://claude.ai"
+    },
+    {
+      "id": "vscode",
+      "label": "VS Code",
+      "subtitle": "Editor",
+      "iconImg": "/icons/vscode.png",
+      "glow": "#0098ff",
+      "processName": "Code.exe",
+      "command": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe"
+    },
+    {
+      "id": "terminal",
+      "label": "Terminal",
+      "subtitle": "PowerShell",
+      "iconImg": "/icons/terminal.png",
+      "glow": "#38bdf8",
+      "processName": "WindowsTerminal.exe",
+      "command": "wt.exe"
+    },
+    {
+      "id": "ssms",
+      "label": "SSMS",
+      "subtitle": "SQL Server",
+      "iconImg": "/icons/ssms.png",
+      "glow": "#f59e0b",
+      "processName": "SSMS.exe",
+      "command": "C:\\Program Files\\Microsoft SQL Server Management Studio 22\\Release\\Common7\\IDE\\SSMS.exe"
+    },
+    {
+      "id": "excel",
+      "label": "Excel",
+      "subtitle": "Planilhas",
+      "iconImg": "/icons/excel.png",
+      "glow": "#22c55e",
+      "processName": "EXCEL.EXE",
+      "command": "C:\\Program Files\\Microsoft Office\\root\\Office16\\EXCEL.EXE"
+    },
+    {
+      "id": "outlook",
+      "label": "Outlook",
+      "subtitle": "E-mail",
+      "iconImg": "/icons/outlook.png",
+      "glow": "#0ea5e9",
+      "processName": "OUTLOOK.EXE",
+      "command": "C:\\Program Files\\Microsoft Office\\root\\Office16\\OUTLOOK.EXE"
+    },
+    {
+      "id": "chrome",
+      "label": "Chrome",
+      "subtitle": "Navegador",
+      "iconImg": "/icons/chrome.png",
+      "glow": "#facc15",
+      "processName": "chrome.exe",
+      "command": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+    },
+    {
+      "id": "anydesk",
+      "label": "AnyDesk",
+      "subtitle": "Acesso Remoto",
+      "iconImg": "/icons/anydesk.png",
+      "glow": "#ef4444",
+      "processName": "AnyDesk.exe",
+      "command": "C:\\Program Files (x86)\\AnyDesk\\AnyDesk.exe"
+    },
+    {
+      "id": "teams",
+      "label": "Teams",
+      "subtitle": "Reuniões",
+      "iconImg": "/icons/teams.png",
+      "glow": "#6366f1",
+      "processName": "ms-teams.exe",
+      "command": "%LOCALAPPDATA%\\Microsoft\\WindowsApps\\ms-teams.exe"
+    },
+    {
+      "id": "spotify",
+      "label": "Spotify",
+      "subtitle": "Música",
+      "iconImg": "/icons/spotify.png",
+      "glow": "#1db954",
+      "processName": "Spotify.exe",
+      "fallbackUrl": "https://open.spotify.com"
+    },
+    {
+      "id": "explorer",
+      "label": "Arquivos",
+      "subtitle": "Explorer",
+      "iconImg": "/icons/explorer.png",
+      "glow": "#fbbf24",
+      "command": "explorer.exe"
+    },
+    {
+      "id": "lock_pc",
+      "label": "Bloquear PC",
+      "subtitle": "Win + L",
+      "icon": "lock",
+      "glow": "#f43f5e",
+      "special": "lock_pc"
+    }
+  ],
+  "machineOverrides": {
+    "WORK_LAPTOP": {
+      "pcName": "WORK_LAPTOP"
+    },
+    "HOME_PC": {
+      "pcName": "HOME_PC"
+    }
+  }
+}
