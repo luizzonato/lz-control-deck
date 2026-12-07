@@ -165,8 +165,8 @@ function scanClaudeLogs() {
   startOfDay.setHours(0, 0, 0, 0);
   const dayMs = startOfDay.getTime();
 
-  const w5 = { total: 0, input: 0, output: 0, cacheRead: 0, cacheCreate: 0, requests: 0 };
-  const td = { total: 0, input: 0, output: 0, cacheRead: 0, cacheCreate: 0, requests: 0 };
+  const w5 = { total: 0, weighted: 0, input: 0, output: 0, cacheRead: 0, cacheCreate: 0, requests: 0 };
+  const td = { total: 0, weighted: 0, input: 0, output: 0, cacheRead: 0, cacheCreate: 0, requests: 0 };
   let filesScanned = 0;
 
   if (!fs.existsSync(baseDir)) {
@@ -198,11 +198,12 @@ function scanClaudeLogs() {
               const cr = Number(u.cache_read_input_tokens) || 0;
               const cc = Number(u.cache_creation_input_tokens) || 0;
               const tot = inp + out + cr + cc;
+              const wgt = Math.round(inp + (out * 5) + (cc * 1.25) + (cr * 0.1));
               if (ts >= fiveH) {
-                w5.input += inp; w5.output += out; w5.cacheRead += cr; w5.cacheCreate += cc; w5.total += tot; w5.requests++;
+                w5.input += inp; w5.output += out; w5.cacheRead += cr; w5.cacheCreate += cc; w5.total += tot; w5.weighted += wgt; w5.requests++;
               }
               if (ts >= dayMs) {
-                td.input += inp; td.output += out; td.cacheRead += cr; td.cacheCreate += cc; td.total += tot; td.requests++;
+                td.input += inp; td.output += out; td.cacheRead += cr; td.cacheCreate += cc; td.total += tot; td.weighted += wgt; td.requests++;
               }
             } catch {}
           }
@@ -318,60 +319,103 @@ function saveAiQuotas() {
 
 function computeLiveAiQuotas() {
   const now = Date.now();
+  const FIVE_H_MS = 5 * 3600 * 1000;
   const cl = aiQuotas.claude || {};
   const gm = aiQuotas.gemini || {};
   const ag = aiQuotas.antigravity || { gemini: {}, claudeGpt: {} };
-
-  // Claude live calculation (auto-resets past sessionResetAt / weeklyResetAt + local CLI delta)
-  const clSessionExpired = cl.sessionResetAt && now >= Date.parse(cl.sessionResetAt);
-  const clWeeklyExpired = cl.weeklyResetAt && now >= Date.parse(cl.weeklyResetAt);
-  const clLocalTok = (cachedAiUsage.claude && cachedAiUsage.claude.window5h && cachedAiUsage.claude.window5h.total) || 0;
-  const clDeltaPct = cl.baseLocalTokens5h !== undefined
-    ? Math.max(0, Math.floor((clLocalTok - cl.baseLocalTokens5h) / (cl.tokensPerPct5h || 120000)))
-    : 0;
-  const clSessionUsed = clSessionExpired ? 0 : Math.min(100, Math.max(0, Number(cl.sessionUsedPct || 0) + clDeltaPct));
-  const clWeeklyUsed = clWeeklyExpired ? 0 : Math.min(100, Math.max(0, Number(cl.weeklyUsedPct || 0)));
-
-  // Gemini PRO live calculation
-  const gmSessionExpired = gm.sessionResetAt && now >= Date.parse(gm.sessionResetAt);
-  const gmWeeklyExpired = gm.weeklyResetAt && now >= Date.parse(gm.weeklyResetAt);
-  const gmSessionUsed = gmSessionExpired ? 0 : Math.min(100, Math.max(0, Number(gm.sessionUsedPct || 0)));
-  const gmWeeklyUsed = gmWeeklyExpired ? 0 : Math.min(100, Math.max(0, Number(gm.weeklyUsedPct || 0)));
-
-  // Antigravity live calculation
   const agG = ag.gemini || {};
   const agC = ag.claudeGpt || {};
-  const ag5hExpired = agG.fiveHourResetAt && now >= Date.parse(agG.fiveHourResetAt);
-  const agWkExpired = agG.weeklyResetAt && now >= Date.parse(agG.weeklyResetAt);
+  let dirty = false;
+
+  const clLocalTok = (cachedAiUsage.claude && cachedAiUsage.claude.window5h && cachedAiUsage.claude.window5h.total) || 0;
+  const clWeightedTok = (cachedAiUsage.claude && cachedAiUsage.claude.window5h && cachedAiUsage.claude.window5h.weighted) || clLocalTok;
   const agLocalTok = (cachedAiUsage.antigravity && cachedAiUsage.antigravity.window5h && cachedAiUsage.antigravity.window5h.total) || 0;
-  const agDeltaPct = ag.baseLocalTokens5h !== undefined
-    ? Math.max(0, Math.floor((agLocalTok - ag.baseLocalTokens5h) / (ag.tokensPerPct5h || 80000)))
-    : 0;
+
+  // 1. Auto-roll expired Claude session/weekly windows so counters resume counting after reset
+  if (cl.sessionResetAt && now >= Date.parse(cl.sessionResetAt)) {
+    cl.sessionUsedPct = 0;
+    cl.sessionResetAt = null;
+    cl.baseLocalTokens5h = clWeightedTok;
+    dirty = true;
+  }
+  if (cl.weeklyResetAt && now >= Date.parse(cl.weeklyResetAt)) {
+    cl.weeklyUsedPct = 0;
+    cl.weeklyResetAt = new Date(now + 7 * 86400 * 1000).toISOString();
+    dirty = true;
+  }
+
+  // 2. Auto-roll expired Gemini PRO windows
+  if (gm.sessionResetAt && now >= Date.parse(gm.sessionResetAt)) {
+    gm.sessionUsedPct = 0;
+    gm.sessionResetAt = null;
+    dirty = true;
+  }
+  if (gm.weeklyResetAt && now >= Date.parse(gm.weeklyResetAt)) {
+    gm.weeklyUsedPct = 0;
+    gm.weeklyResetAt = new Date(now + 7 * 86400 * 1000).toISOString();
+    dirty = true;
+  }
+
+  // 3. Auto-roll expired Antigravity 5h/weekly windows
+  if (agG.fiveHourResetAt && now >= Date.parse(agG.fiveHourResetAt)) {
+    agG.fiveHourRemainingPct = 100;
+    agG.fiveHourResetAt = null;
+    ag.baseLocalTokens5h = agLocalTok;
+    dirty = true;
+  }
+  if (agG.weeklyResetAt && now >= Date.parse(agG.weeklyResetAt)) {
+    agG.weeklyRemainingPct = 100;
+    agG.weeklyResetAt = new Date(now + 7 * 86400 * 1000).toISOString();
+    dirty = true;
+  }
+
+  // Compute live deltas since last calibration/reset
+  const clBase = Number(cl.baseLocalTokens5h || 0);
+  const clDeltaTok = Math.max(0, clWeightedTok - clBase);
+  const clDelta5h = Math.floor(clDeltaTok / (cl.tokensPerPct5h || 150000));
+  const clDeltaWk = Math.floor(clDeltaTok / ((cl.tokensPerPct5h || 150000) * 6));
+  if (!cl.sessionResetAt && clDeltaTok > 5000) {
+    cl.sessionResetAt = new Date(now + FIVE_H_MS).toISOString();
+    dirty = true;
+  }
+
+  const agBase = Number(ag.baseLocalTokens5h || 0);
+  const agDeltaTok = Math.max(0, agLocalTok - agBase);
+  const agDelta5h = Math.floor(agDeltaTok / (ag.tokensPerPct5h || 40000));
+  const agDeltaWk = Math.floor(agDeltaTok / ((ag.tokensPerPct5h || 40000) * 5));
+  if (!agG.fiveHourResetAt && agDeltaTok > 5000) {
+    agG.fiveHourResetAt = new Date(now + FIVE_H_MS).toISOString();
+    dirty = true;
+  }
+
+  if (dirty) {
+    saveAiQuotas();
+  }
 
   return {
     claude: {
       plan: cl.plan || 'Team',
-      sessionUsedPct: clSessionUsed,
-      sessionResetAt: clSessionExpired ? null : cl.sessionResetAt,
-      weeklyUsedPct: clWeeklyUsed,
-      weeklyResetAt: clWeeklyExpired ? null : cl.weeklyResetAt,
+      sessionUsedPct: Math.min(100, Math.max(0, Number(cl.sessionUsedPct || 0) + clDelta5h)),
+      sessionResetAt: cl.sessionResetAt || null,
+      weeklyUsedPct: Math.min(100, Math.max(0, Number(cl.weeklyUsedPct || 0) + clDeltaWk)),
+      weeklyResetAt: cl.weeklyResetAt || null,
       local5hTokens: clLocalTok,
       updatedAt: cl.updatedAt
     },
     gemini: {
       plan: gm.plan || 'PRO',
-      sessionUsedPct: gmSessionUsed,
-      sessionResetAt: gmSessionExpired ? null : gm.sessionResetAt,
-      weeklyUsedPct: gmWeeklyUsed,
-      weeklyResetAt: gmWeeklyExpired ? null : gm.weeklyResetAt,
+      sessionUsedPct: Math.min(100, Math.max(0, Number(gm.sessionUsedPct || 0))),
+      sessionResetAt: gm.sessionResetAt || null,
+      weeklyUsedPct: Math.min(100, Math.max(0, Number(gm.weeklyUsedPct || 0))),
+      weeklyResetAt: gm.weeklyResetAt || null,
       updatedAt: gm.updatedAt
     },
     antigravity: {
       gemini: {
-        fiveHourRemainingPct: ag5hExpired ? 100 : Math.max(0, Math.min(100, Number(agG.fiveHourRemainingPct ?? 100) - agDeltaPct)),
-        fiveHourResetAt: ag5hExpired ? null : agG.fiveHourResetAt,
-        weeklyRemainingPct: agWkExpired ? 100 : Math.max(0, Math.min(100, Number(agG.weeklyRemainingPct ?? 100))),
-        weeklyResetAt: agWkExpired ? null : agG.weeklyResetAt
+        fiveHourRemainingPct: Math.max(0, Math.min(100, Number(agG.fiveHourRemainingPct ?? 100) - agDelta5h)),
+        fiveHourResetAt: agG.fiveHourResetAt || null,
+        weeklyRemainingPct: Math.max(0, Math.min(100, Number(agG.weeklyRemainingPct ?? 100) - agDeltaWk)),
+        weeklyResetAt: agG.weeklyResetAt || null
       },
       claudeGpt: {
         fiveHourRemainingPct: Number(agC.fiveHourRemainingPct ?? 100),
@@ -391,13 +435,13 @@ function pollAiUsage() {
       claude: scanClaudeLogs(),
       antigravity: scanAntigravityLogs()
     };
-    // Initialize baseLocalTokens5h on first scan if 0 so initial calibrated % matches exact screenshot
+    // Initialize baseLocalTokens5h on first scan if not yet anchored
     if (aiQuotas.antigravity && !aiQuotas.antigravity._baseInit) {
       aiQuotas.antigravity.baseLocalTokens5h = cachedAiUsage.antigravity.window5h.total || 0;
       aiQuotas.antigravity._baseInit = true;
     }
     if (aiQuotas.claude && !aiQuotas.claude._baseInit) {
-      aiQuotas.claude.baseLocalTokens5h = cachedAiUsage.claude.window5h.total || 0;
+      aiQuotas.claude.baseLocalTokens5h = cachedAiUsage.claude.window5h.weighted || 0;
       aiQuotas.claude._baseInit = true;
     }
   } catch {}
@@ -751,7 +795,7 @@ const server = http.createServer(async (req, res) => {
         weeklyUsedPct: Number(body.weeklyUsedPct ?? aiQuotas.claude.weeklyUsedPct ?? 0),
         sessionResetAt: body.sessionResetAt !== undefined ? body.sessionResetAt : aiQuotas.claude.sessionResetAt,
         weeklyResetAt: body.weeklyResetAt !== undefined ? body.weeklyResetAt : aiQuotas.claude.weeklyResetAt,
-        baseLocalTokens5h: (cachedAiUsage.claude && cachedAiUsage.claude.window5h && cachedAiUsage.claude.window5h.total) || 0,
+        baseLocalTokens5h: (cachedAiUsage.claude && cachedAiUsage.claude.window5h && cachedAiUsage.claude.window5h.weighted) || 0,
         _baseInit: true,
         updatedAt: nowIso
       };
