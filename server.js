@@ -435,15 +435,19 @@ function pollAiUsage() {
       claude: scanClaudeLogs(),
       antigravity: scanAntigravityLogs()
     };
-    // Initialize baseLocalTokens5h on first scan if not yet anchored
+    // Initialize baseLocalTokens5h only once when unset (persisted to ai-quotas.json)
+    let initDirty = false;
     if (aiQuotas.antigravity && !aiQuotas.antigravity._baseInit) {
       aiQuotas.antigravity.baseLocalTokens5h = cachedAiUsage.antigravity.window5h.total || 0;
       aiQuotas.antigravity._baseInit = true;
+      initDirty = true;
     }
     if (aiQuotas.claude && !aiQuotas.claude._baseInit) {
       aiQuotas.claude.baseLocalTokens5h = cachedAiUsage.claude.window5h.weighted || 0;
       aiQuotas.claude._baseInit = true;
+      initDirty = true;
     }
+    if (initDirty) saveAiQuotas();
   } catch {}
 }
 
@@ -778,12 +782,24 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
+  // CORS preflight for local Chrome Extension sync
+  if (req.method === 'OPTIONS' && pathname === '/api/ai-quota') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type'
+    });
+    return res.end();
+  }
+
   // AI Quotas GET / POST (calibrate)
   if (req.method === 'GET' && pathname === '/api/ai-quota') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
     return sendJson(res, 200, { ok: true, aiQuotas: computeLiveAiQuotas() });
   }
 
   if (req.method === 'POST' && pathname === '/api/ai-quota') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
     const body = await readJsonBody(req);
     const provider = body.provider;
     const nowIso = new Date().toISOString();

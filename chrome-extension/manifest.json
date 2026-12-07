@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "LZ Control Deck — AI Quota Sync",
+  "version": "1.0.0",
+  "description": "Sincroniza automaticamente os percentuais reais de uso exibidos nas páginas oficiais do Claude e Gemini com o seu LZ Control Deck local.",
+  "host_permissions": [
+    "http://localhost:3333/*",
+    "http://localhost:3000/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://claude.ai/settings/usage*",
+        "https://gemini.google.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
