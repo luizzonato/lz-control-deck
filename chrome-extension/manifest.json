@@ -10,7 +10,7 @@
   "content_scripts": [
     {
       "matches": [
-        "https://claude.ai/settings/usage*",
+        "https://claude.ai/*",
         "https://gemini.google.com/*"
       ],
       "js": ["content.js"],

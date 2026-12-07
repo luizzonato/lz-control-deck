@@ -30,7 +30,8 @@
   - **Modo Toggle ON/OFF:** toque em um app aberto para fechá-lo ou abra novamente com um toque.
   - **Controles de mídia e sistema:** Play/Pause, Anterior, Próxima, Volume +/-, Mudo e Bloquear PC (`Win + L`).
 - **🤖 Central de IA & Aprovação de Hooks (Human-in-the-Loop):**
-  - Painel de cotas com design inspirado nos 3 provedores (**Antigravity**, **Claude Team** e **Gemini Pro**), contagem regressiva até o reset, leitura local de tokens e modal de calibração rápida (`🎯 Calibrar`).
+  - Painel de cotas com design inspirado nos 3 provedores (**Antigravity**, **Claude Team** e **Gemini Pro**), contagem regressiva até o reset, rolagem automática de janelas expiradas, leitura local ponderada de tokens e modal de calibração rápida (`🎯 Calibrar`).
+  - **🧩 Extensão oficial do Chrome inclusa (`chrome-extension/`):** sincroniza automaticamente os percentuais exatos e horários de reset exibidos em `claude.ai/settings/usage` e `gemini.google.com` direto com o painel local (`POST /api/ai-quota`), sem mexer em cookies e funcionando com qualquer conta (Pessoal ou Empresa).
   - **Fila de aprovação de comandos para Agentes de IA** (`POST /api/hook/request` síncrono ou assíncrono) com popup bloqueante em tela cheia (`✅ PERMITIR` / `⛔ NEGAR` / `💻 No PC`).
 - **✈️ Aprovação Remota e Alerta Urgente via Bot do Telegram:**
   - Integração 100% gratuita usando `fetch` nativo + **Long Polling (`getUpdates`)** — não precisa de ngrok, Cloudflare Tunnel nem IP público.
@@ -133,7 +134,14 @@ O servidor sobe em `http://localhost:3333` e cria automaticamente o túnel USB `
 2. Toque no menu do Chrome (`⋮`) → **Adicionar à tela inicial / Instalar app**.
 3. Pronto! O **LZ Control Deck** abrirá como aplicativo nativo em tela cheia horizontal, com *Wake Lock* (tela sempre ligada).
 
-### 5. (Opcional) Iniciar automaticamente em segundo plano no Windows
+### 5. (Opcional) Sincronização exata de cotas de IA via Extensão do Chrome
+Para que os percentuais de **Claude** e **Gemini** no celular batam exatamente com a sua tela oficial (sem estimativa):
+1. No **Chrome do PC**, clique em **`⋮` → Extensões → Gerenciar extensões**.
+2. Ative o **Modo do desenvolvedor** (canto superior direito).
+3. Clique em **Carregar sem compactação** e selecione a pasta `chrome-extension` dentro do repositório.
+4. Pronto! Sempre que você abrir `https://claude.ai/settings/usage` ou a tela de limites em `https://gemini.google.com/`, a extensão lê apenas o texto visível na página e sincroniza automaticamente com `http://localhost:3333/api/ai-quota`.
+
+### 6. (Opcional) Iniciar automaticamente em segundo plano no Windows
 Use o script [start-deck.vbs](start-deck.vbs) em uma **Tarefa Agendada** (ao fazer logon) para manter o servidor rodando silenciosamente em segundo plano:
 ```powershell
 $action   = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "`"$PWD\start-deck.vbs`"" -WorkingDirectory "$PWD"
@@ -169,6 +177,9 @@ lz-control-deck/
 ├── server.js                 # Servidor HTTP + SSE + ADB Auto-Bridge + Whitelist + Hooks
 ├── services/
 │   └── telegram.js           # Bot Telegram nativo (Long Polling, escalonamento e sync)
+├── chrome-extension/
+│   ├── manifest.json         # Extensão Manifest V3 (Claude + Gemini)
+│   └── content.js            # Sincroniza percentuais e horários de reset com /api/ai-quota
 ├── public/
 │   ├── index.html            # Cockpit PWA completo (Geral, IA, Deck, Zap)
 │   ├── manifest.json         # Manifesto PWA fullscreen landscape
