@@ -1315,6 +1315,113 @@
       text-align: center;
     }
 
+    /* ---------------- Extended Hardware Strip (SSD / Wi-Fi / GPU) & Alerts ---------------- */
+    .hw-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .hw-tile {
+      padding: 6px 8px;
+      border-radius: 13px;
+      background: linear-gradient(155deg, rgba(16, 26, 52, 0.84), rgba(8, 13, 28, 0.90));
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .hw-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .hw-lbl {
+      font-size: 0.58rem;
+      font-weight: 800;
+      color: #cbd5e1;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    .hw-val {
+      font-family: var(--mono);
+      font-size: 0.66rem;
+      font-weight: 900;
+      color: #f8fafc;
+      white-space: nowrap;
+    }
+
+    .hw-sub {
+      font-family: var(--mono);
+      font-size: 0.57rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hw-bar {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.09);
+      overflow: hidden;
+    }
+
+    .hw-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.45s var(--ease-fluid);
+    }
+
+    .hw-bar-fill.ssd { background: linear-gradient(90deg, #10b981, #34d399); }
+    .hw-bar-fill.net { background: linear-gradient(90deg, #ec4899, #38bdf8); }
+    .hw-bar-fill.gpu { background: linear-gradient(90deg, #a855f7, #e879f9); }
+
+    .sys-alert-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.63rem;
+      font-weight: 800;
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      max-width: 62%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sys-alert-pill.warn {
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(245, 158, 11, 0.55);
+    }
+
+    .sys-alert-pill.critical {
+      color: #fecdd3;
+      background: rgba(244, 63, 94, 0.25);
+      border-color: rgba(244, 63, 94, 0.78);
+      box-shadow: 0 0 14px rgba(244, 63, 94, 0.45);
+      animation: alertPulse 1.3s ease-in-out infinite;
+    }
+
+    @keyframes alertPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.03); opacity: 0.85; }
+    }
+
     .history-list {
       flex: 1;
       display: flex;
@@ -2039,7 +2146,25 @@
             </div>
             <div class="uptime-row">
               <div class="uptime-value" id="uptimeVal">4d 05h 44m</div>
-              <span style="font-size:0.68rem;color:#c7d9f8;font-weight:700" id="hostSub">⏱️ Uptime</span>
+              <span class="sys-alert-pill" id="sysAlertPill">🟢 Saudável</span>
+            </div>
+          </div>
+
+          <div class="hw-strip">
+            <div class="hw-tile">
+              <div class="hw-top"><span class="hw-lbl">💿 SSD</span><span class="hw-val" id="hwDiskVal">0%</span></div>
+              <div class="hw-bar"><div class="hw-bar-fill ssd" id="hwDiskBar" style="width:0%"></div></div>
+              <span class="hw-sub" id="hwDiskSub">C: -- GB livre</span>
+            </div>
+            <div class="hw-tile">
+              <div class="hw-top"><span class="hw-lbl">📶 Rede</span><span class="hw-val" id="hwNetVal">0 Kbps</span></div>
+              <div class="hw-bar"><div class="hw-bar-fill net" id="hwNetBar" style="width:4%"></div></div>
+              <span class="hw-sub" id="hwNetSub">↑ 0 Kbps</span>
+            </div>
+            <div class="hw-tile">
+              <div class="hw-top"><span class="hw-lbl">🎮 GPU</span><span class="hw-val" id="hwGpuVal">0%</span></div>
+              <div class="hw-bar"><div class="hw-bar-fill gpu" id="hwGpuBar" style="width:0%"></div></div>
+              <span class="hw-sub" id="hwGpuSub">3D Engine</span>
             </div>
           </div>
 
@@ -3061,6 +3186,44 @@
           renderSparkline('ramSparkLine', 'ramSparkArea', ramHistory);
 
           document.getElementById('uptimeVal').textContent = formatUptime(sys.uptimeSec);
+
+          // Extended Hardware Strip (SSD / Rede / GPU)
+          const fmtSpeed = (kbps) => kbps >= 1000 ? `${(kbps / 1000).toFixed(1)}M` : `${Math.round(kbps || 0)}K`;
+          const dPct = Math.max(0, Math.min(100, Math.round(sys.diskPct || 0)));
+          const gPct = Math.max(0, Math.min(100, Math.round(sys.gpuPct || 0)));
+          const rx = Number(sys.netRxKbps || 0);
+          const tx = Number(sys.netTxKbps || 0);
+          const netPct = Math.min(100, Math.max(4, Math.round(((rx + tx) / 10000) * 100)));
+
+          document.getElementById('hwDiskVal').textContent = `${dPct}%`;
+          document.getElementById('hwDiskBar').style.width = `${dPct}%`;
+          document.getElementById('hwDiskSub').textContent = sys.cFreeGB ? `C: ${Math.round(sys.cFreeGB)} GB livre` : 'SSD ativo';
+
+          document.getElementById('hwNetVal').textContent = `↓${fmtSpeed(rx)}`;
+          document.getElementById('hwNetBar').style.width = `${netPct}%`;
+          document.getElementById('hwNetSub').textContent = `↑ ${fmtSpeed(tx)}bps`;
+
+          document.getElementById('hwGpuVal').textContent = `${gPct}%`;
+          document.getElementById('hwGpuBar').style.width = `${gPct}%`;
+          document.getElementById('hwGpuSub').textContent = gPct >= 80 ? '🔥 Carga Alta' : '3D Engine';
+
+          // Live Monitoring Alerts Pill
+          const alertEl = document.getElementById('sysAlertPill');
+          if (alertEl) {
+            const alerts = Array.isArray(sys.alerts) ? sys.alerts : [];
+            const crit = alerts.find((a) => a.level === 'critical');
+            const warn = alerts.find((a) => a.level === 'warn');
+            if (crit) {
+              alertEl.className = 'sys-alert-pill critical';
+              alertEl.textContent = crit.text;
+            } else if (warn) {
+              alertEl.className = 'sys-alert-pill warn';
+              alertEl.textContent = warn.text;
+            } else {
+              alertEl.className = 'sys-alert-pill';
+              alertEl.textContent = '🟢 Saudável';
+            }
+          }
         }
 
         if (payload.runningApps) {

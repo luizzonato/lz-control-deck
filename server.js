@@ -35,9 +35,11 @@ function loadEnvFile(filePath) {
 loadEnvFile(ENV_PATH);
 
 const { createTelegramService } = require('./services/telegram');
+const { createHwMonitor } = require('./services/hw-monitor');
 
 const HOSTNAME = os.hostname();
 const telegram = createTelegramService({ hostname: HOSTNAME });
+const hwMonitor = createHwMonitor();
 
 function expandEnv(str) {
   if (!str || typeof str !== 'string') return str;
@@ -95,11 +97,63 @@ function getCpuPercent() {
   return Math.max(0, Math.min(100, Math.round(((totalDiff - idleDiff) / totalDiff) * 100)));
 }
 
+// Sustained alert tracker (avoids 1-second spike noise)
+const alertStreaks = { cpu: 0, ram: 0, disk: 0, gpu: 0 };
+const lastTgAlertAt = { cpu: 0, ram: 0, disk: 0 };
+const TG_ALERT_COOLDOWN_MS = 15 * 60 * 1000;
+
+function evaluateSystemAlerts(sys) {
+  const alerts = [];
+  const now = Date.now();
+
+  alertStreaks.cpu = sys.cpuPercent >= 90 ? alertStreaks.cpu + 1 : 0;
+  alertStreaks.ram = sys.memPercent >= 90 ? alertStreaks.ram + 1 : 0;
+  alertStreaks.disk = sys.diskPct >= 95 ? alertStreaks.disk + 1 : 0;
+  alertStreaks.gpu = sys.gpuPct >= 90 ? alertStreaks.gpu + 1 : 0;
+
+  if (alertStreaks.cpu >= 3) {
+    alerts.push({ level: 'critical', metric: 'cpu', text: `🔥 CPU Crítica (${sys.cpuPercent}%)` });
+    if (sys.cpuPercent >= 93 && now - lastTgAlertAt.cpu > TG_ALERT_COOLDOWN_MS) {
+      lastTgAlertAt.cpu = now;
+      telegram.sendSystemAlert(`CPU em ${sys.cpuPercent}%`, `RAM: ${sys.memPercent}% • Top: ${sys.topRamProc || 'N/A'}`).catch(() => {});
+    }
+  } else if (sys.cpuPercent >= 80) {
+    alerts.push({ level: 'warn', metric: 'cpu', text: `⚡ CPU Alta (${sys.cpuPercent}%)` });
+  }
+
+  if (alertStreaks.ram >= 2) {
+    alerts.push({ level: 'critical', metric: 'ram', text: `🧠 RAM Crítica (${sys.memPercent}% • ${sys.topRamProc || ''})` });
+    if (sys.memPercent >= 92 && now - lastTgAlertAt.ram > TG_ALERT_COOLDOWN_MS) {
+      lastTgAlertAt.ram = now;
+      telegram.sendSystemAlert(`RAM em ${sys.memPercent}%`, `${sys.memUsedGB.toFixed(1)}/${sys.memTotalGB.toFixed(1)} GB • Top: ${sys.topRamProc || 'N/A'}`).catch(() => {});
+    }
+  } else if (sys.memPercent >= 82) {
+    alerts.push({ level: 'warn', metric: 'ram', text: `⚠️ RAM Elevada (${sys.memPercent}%)` });
+  }
+
+  if (sys.cFreeGB > 0 && sys.cFreeGB < 15) {
+    alerts.push({ level: 'critical', metric: 'disk', text: `💿 Disco C: Quase Cheio (${sys.cFreeGB} GB livre)` });
+    if (sys.cFreeGB < 10 && now - lastTgAlertAt.disk > TG_ALERT_COOLDOWN_MS) {
+      lastTgAlertAt.disk = now;
+      telegram.sendSystemAlert(`Disco C: com apenas ${sys.cFreeGB} GB livres`, `Total: ${sys.cTotalGB} GB`).catch(() => {});
+    }
+  } else if (alertStreaks.disk >= 3) {
+    alerts.push({ level: 'warn', metric: 'disk', text: `💿 SSD em ${sys.diskPct}% de atividade` });
+  }
+
+  if (alertStreaks.gpu >= 3) {
+    alerts.push({ level: 'warn', metric: 'gpu', text: `🎮 GPU em ${sys.gpuPct}%` });
+  }
+
+  return alerts;
+}
+
 function getSystemMetrics() {
   const totalMem = os.totalmem();
   const freeMem = os.freemem();
   const usedMem = totalMem - freeMem;
-  return {
+  const hw = hwMonitor.getMetrics();
+  const sys = {
     hostname: HOSTNAME,
     pcName: config.pcName || HOSTNAME,
     cpuCores: os.cpus().length,
@@ -107,8 +161,19 @@ function getSystemMetrics() {
     memTotalGB: totalMem / (1024 ** 3),
     memUsedGB: usedMem / (1024 ** 3),
     memPercent: Math.round((usedMem / totalMem) * 100),
-    uptimeSec: os.uptime()
+    uptimeSec: os.uptime(),
+    diskPct: hw.diskPct || 0,
+    diskReadKB: hw.diskReadKB || 0,
+    diskWriteKB: hw.diskWriteKB || 0,
+    cFreeGB: hw.cFreeGB || 0,
+    cTotalGB: hw.cTotalGB || 0,
+    netRxKbps: hw.netRxKbps || 0,
+    netTxKbps: hw.netTxKbps || 0,
+    gpuPct: hw.gpuPct || 0,
+    topRamProc: hw.topRamProc || ''
   };
+  sys.alerts = evaluateSystemAlerts(sys);
+  return sys;
 }
 
 // ---------------- Running Apps Detection ----------------

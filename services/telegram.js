@@ -241,10 +241,27 @@ function createTelegramService(opts = {}) {
     tracked.clear();
   }
 
+  async function sendSystemAlert(title, details) {
+    if (!enabled) return { ok: false, disabled: true };
+    const text = [
+      `⚠️ <b>LZ Control Deck — Alerta de Sistema</b>`,
+      '',
+      `💻 <b>PC:</b> <code>${escapeHtml(hostname)}</code>`,
+      `🚨 <b>${escapeHtml(title)}</b>`,
+      details ? `📊 ${escapeHtml(details)}` : ''
+    ].filter(Boolean).join('\n');
+    return tgCall('sendMessage', {
+      chat_id: chatId,
+      text,
+      parse_mode: 'HTML'
+    });
+  }
+
   return {
     enabled,
     escalationSeconds,
     sendApprovalRequest,
+    sendSystemAlert,
     notifyResolved,
     startPolling,
     stopPolling,

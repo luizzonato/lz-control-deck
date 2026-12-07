@@ -20,9 +20,10 @@
 
 ## ✨ Funcionalidades Principais
 
-- **⚡ Telemetria em Tempo Real (SSE):**
-  - CPU (uso %, status dinâmico, contagem de núcleos e gráfico *sparkline*).
-  - Memória RAM (GB usados / total, % e *sparkline*).
+- **⚡ Telemetria Completa & Alertas de Monitoramento em Tempo Real (SSE):**
+  - **CPU & RAM:** gauges circulares neon, status dinâmico, contagem de núcleos, GB usados/total e gráficos *sparkline*.
+  - **SSD, Rede (Wi-Fi) & GPU 3D:** worker persistente ultraleve em segundo plano (`services/hw-monitor.js`) exibindo atividade do disco, espaço livre em `C:`, tráfego ao vivo `↓ Rx / ↑ Tx` e uso da GPU 3D.
+  - **🚨 Alertas Inteligentes (no Painel + Telegram):** badge dinâmico (`🟢 Saudável` → `⚠️ Alerta` → `🔥 Crítico` pulsante) para picos sustentados de CPU (≥ 90%), RAM (≥ 90%), SSD/espaço livre em `C:` e GPU, com envio automático de alerta no Telegram (com cooldown de 15 min) informando o processo de maior consumo.
   - Uptime do PC e identificação automática do hostname (ideal para alternar entre notebook do trabalho e PC de casa).
 - **🎛️ Stream Deck Pro (com Whitelist & Modo Toggle):**
   - Grid personalizável de atalhos para apps, pastas e URLs (`config.json`).
@@ -176,7 +177,8 @@ Invoke-RestMethod -Method Post -Uri http://localhost:3333/api/hook/request `
 lz-control-deck/
 ├── server.js                 # Servidor HTTP + SSE + ADB Auto-Bridge + Whitelist + Hooks
 ├── services/
-│   └── telegram.js           # Bot Telegram nativo (Long Polling, escalonamento e sync)
+│   ├── telegram.js           # Bot Telegram nativo (Long Polling, escalonamento, alertas e sync)
+│   └── hw-monitor.js         # Worker persistente de telemetria (SSD, Rede Rx/Tx, GPU 3D, Top RAM)
 ├── chrome-extension/
 │   ├── manifest.json         # Extensão Manifest V3 (Claude + Gemini)
 │   └── content.js            # Sincroniza percentuais e horários de reset com /api/ai-quota
