@@ -31,9 +31,8 @@
   - **Modo Toggle ON/OFF:** toque em um app aberto para fechá-lo ou abra novamente com um toque.
   - **Controles de mídia e sistema:** Play/Pause, Anterior, Próxima, Volume +/-, Mudo e Bloquear PC (`Win + L`).
 - **🤖 Central de IA & Aprovação de Hooks (Human-in-the-Loop):**
-  - Painel de cotas com design inspirado nos 3 provedores (**Antigravity**, **Claude Team** e **Gemini Pro**), contagem regressiva até o reset, rolagem automática de janelas expiradas, leitura local ponderada de tokens e modal de calibração rápida (`🎯 Calibrar`).
-  - **🧩 Extensão oficial do Chrome inclusa (`chrome-extension/`):** sincroniza automaticamente os percentuais exatos e horários de reset exibidos em `claude.ai/settings/usage` e `gemini.google.com` direto com o painel local (`POST /api/ai-quota`), sem mexer em cookies e funcionando com qualquer conta (Pessoal ou Empresa).
-  - **Fila de aprovação de comandos para Agentes de IA** (`POST /api/hook/request` síncrono ou assíncrono) com popup bloqueante em tela cheia (`✅ PERMITIR` / `⛔ NEGAR` / `💻 No PC`).
+  - **Telemetria local real em tempo real:** lê diretamente os logs de sessão do **Antigravity** (`~/.gemini/antigravity/brain`) e do **Claude Code** (`~/.claude/projects`) exibindo tokens das últimas 5h, total do dia, turnos e detalhamento Input/Output/Cache — **sem estimativas artificiais de cota da nuvem** — com atalho **`🌐 Ver Cota Oficial`** para abrir os limites oficiais no PC com um toque.
+  - **Fila de aprovação de comandos para Agentes de IA** (`scripts/hook-bridge.js` + `POST /api/hook/request` síncrono/assíncrono) com popup bloqueante em tela cheia (`✅ PERMITIR` / `⛔ NEGAR` / `💻 No PC`).
 - **✈️ Aprovação Remota e Alerta Urgente via Bot do Telegram:**
   - Integração 100% gratuita usando `fetch` nativo + **Long Polling (`getUpdates`)** — não precisa de ngrok, Cloudflare Tunnel nem IP público.
   - **Sincronização bidirecional:**

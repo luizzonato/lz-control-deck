@@ -2069,7 +2069,7 @@
           <div class="card pc-hero">
             <div class="pc-hero-top">
               <div class="pc-title">💻 <span id="pcName">MY_PC</span></div>
-              <span class="chip" id="claudeMiniPill">💎 AG 5h: 100%</span>
+              <span class="chip" id="claudeMiniPill">💎 AG: 0 • 🧠 0</span>
             </div>
             <div class="uptime-row">
               <div class="uptime-value" id="uptimeVal">4d 05h 44m</div>
@@ -2143,20 +2143,18 @@
         <div class="card claude-card" id="aiUsageCard" style="--card-accent: #00e5ff;">
           <div class="card-hdr">
             <div class="ai-switcher">
-              <button class="ai-sw-btn active" id="swAgBtn" data-ai="antigravity"><img class="mini-brand-img" src="/icons/antigravity.png" alt=""><span>AG</span></button>
-              <button class="ai-sw-btn claude-mode" id="swClaudeBtn" data-ai="claude"><img class="mini-brand-img" src="/icons/claude.png" alt=""><span>Claude</span></button>
-              <button class="ai-sw-btn gemini-mode" id="swGeminiBtn" data-ai="gemini"><span>✦ Gemini</span></button>
+              <button class="ai-sw-btn active" id="swAgBtn" data-ai="antigravity"><img class="mini-brand-img" src="/icons/antigravity.png" alt=""><span>Antigravity</span></button>
+              <button class="ai-sw-btn claude-mode" id="swClaudeBtn" data-ai="claude"><img class="mini-brand-img" src="/icons/claude.png" alt=""><span>Claude Code</span></button>
             </div>
-            <span class="ai-plan-pill" id="aiPlanBadge">ANTIGRAVITY</span>
+            <span class="ai-plan-pill" id="aiPlanBadge">AO VIVO • LOCAL</span>
           </div>
 
           <div class="ai-quota-body" id="aiQuotaView"></div>
 
           <div class="ai-q-footer">
-            <span class="ai-q-local" id="aiLocalMeta">💻 Local 5h: 0</span>
+            <span class="ai-q-local" id="aiLocalMeta">💻 Logs locais em tempo real</span>
             <div style="display:flex;gap:5px">
-              <button class="tg-pill" id="aiCalibrateBtn">🎯 Calibrar</button>
-              <button class="tg-pill" id="aiOfficialQuotaBtn" title="Abrir limites oficiais no PC">🌐 Cota</button>
+              <button class="tg-pill" id="aiOfficialQuotaBtn" title="Abrir limites oficiais no PC">🌐 Ver Cota Oficial</button>
             </div>
           </div>
         </div>
@@ -2287,28 +2285,6 @@
         <button class="decision-btn btn-allow" id="modalAllowBtn">✅ PERMITIR</button>
         <button class="decision-btn btn-deny" id="modalDenyBtn">⛔ NEGAR</button>
         <button class="decision-btn btn-ask" id="modalAskBtn">💻 No PC</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Calibration Modal for AI Quotas -->
-  <div class="hook-modal-backdrop" id="calModalBackdrop">
-    <div class="cal-modal-box">
-      <div style="display:flex;align-items:center;justify-content:space-between">
-        <strong style="color:#fff;font-size:0.9rem" id="calModalTitle">🎯 Calibrar Cota</strong>
-        <button class="tg-pill" id="calCloseBtn">✕</button>
-      </div>
-      <div class="cal-row">
-        <span id="calLbl1">Sessão atual (%)</span>
-        <input class="cal-input" id="calVal1" type="number" min="0" max="100" value="0">
-      </div>
-      <div class="cal-row">
-        <span id="calLbl2">Limite semanal (%)</span>
-        <input class="cal-input" id="calVal2" type="number" min="0" max="100" value="0">
-      </div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px">
-        <button class="tg-pill" id="calCancelBtn">Cancelar</button>
-        <button class="tg-pill on" id="calSaveBtn">💾 Salvar</button>
       </div>
     </div>
   </div>
@@ -2545,11 +2521,9 @@
 
       let selectedAiProvider = 'antigravity';
       let latestAiData = { claude: null, antigravity: null };
-      let latestAiQuotas = null;
 
-      document.getElementById('swAgBtn').innerHTML = `<img class="mini-brand-img" src="/icons/antigravity.png" alt=""><span>AG</span>`;
-      document.getElementById('swClaudeBtn').innerHTML = `<img class="mini-brand-img" src="/icons/claude.png" alt=""><span>Claude</span>`;
-      document.getElementById('swGeminiBtn').innerHTML = `<span>✦ Gemini</span>`;
+      document.getElementById('swAgBtn').innerHTML = `<img class="mini-brand-img" src="/icons/antigravity.png" alt=""><span>Antigravity</span>`;
+      document.getElementById('swClaudeBtn').innerHTML = `<img class="mini-brand-img" src="/icons/claude.png" alt=""><span>Claude Code</span>`;
       document.getElementById('chipClaude').innerHTML = `<img class="mini-brand-img" src="/icons/claude.png" alt=""><span>Claude</span>`;
       document.getElementById('chipAg').innerHTML = `<img class="mini-brand-img" src="/icons/antigravity.png" alt=""><span>Antigravity</span>`;
 
@@ -2869,217 +2843,59 @@
         );
       });
 
-      function formatResetCountdown(iso) {
-        if (!iso) return 'Pronto';
-        const diffMs = Date.parse(iso) - Date.now();
-        if (isNaN(diffMs) || diffMs <= 0) return 'Redefinido';
-        const totalMin = Math.ceil(diffMs / 60000);
-        const d = Math.floor(totalMin / 1440);
-        const h = Math.floor((totalMin % 1440) / 60);
-        const m = totalMin % 60;
-        if (d > 0) return `${d}d ${h}h`;
-        if (h > 0) return `${h}h ${m}m`;
-        return `${m}m`;
-      }
-
-      function formatResetClock(iso, includeDate = false) {
-        if (!iso) return '';
-        try {
-          const dt = new Date(iso);
-          if (includeDate) {
-            return dt.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' }) + ', ' +
-              dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false });
-          }
-          return dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false });
-        } catch {
-          return '';
-        }
-      }
-
-      function renderMiniRingSvg(pct, color = '#22c55e') {
-        const r = 12;
-        const c = 2 * Math.PI * r;
-        const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
-        const offset = (c * (1 - clamped / 100)).toFixed(2);
-        return `<svg width="30" height="30" viewBox="0 0 30 30">
-          <circle cx="15" cy="15" r="${r}" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="3.2"/>
-          <circle cx="15" cy="15" r="${r}" fill="none" stroke="${color}" stroke-width="3.2"
-            stroke-linecap="round" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${offset}"
-            transform="rotate(-90 15 15)"/>
-        </svg>`;
-      }
-
       function renderAiUsageCard() {
         const card = document.getElementById('aiUsageCard');
         const view = document.getElementById('aiQuotaView');
         const badge = document.getElementById('aiPlanBadge');
         const localMeta = document.getElementById('aiLocalMeta');
-        if (!view || !latestAiQuotas) return;
+        if (!view) return;
 
-        if (selectedAiProvider === 'claude') {
-          if (card) card.style.setProperty('--card-accent', '#ff8c66');
-          const c = latestAiQuotas.claude || {};
-          badge.textContent = c.plan || 'Team';
-          const sReset = c.sessionResetAt
-            ? `Redefine às ${formatResetClock(c.sessionResetAt)} (em ${formatResetCountdown(c.sessionResetAt)})`
-            : 'Sessão livre';
-          const wReset = c.weeklyResetAt
-            ? `Reinicia ${formatResetClock(c.weeklyResetAt, true)}`
-            : 'Semanal livre';
+        const isClaude = selectedAiProvider === 'claude';
+        const data = isClaude ? latestAiData.claude : latestAiData.antigravity;
+        if (card) card.style.setProperty('--card-accent', isClaude ? '#ff8c66' : '#00e5ff');
+        if (!data) return;
 
-          view.innerHTML = `
-            <div class="ai-q-box">
-              <div class="ai-q-top">
-                <span class="ai-q-title">Sessão atual (5h)</span>
-                <span class="ai-q-val">${c.sessionUsedPct || 0}% usado</span>
-              </div>
-              <div class="ai-q-bar"><div class="ai-q-fill claude" style="width:${c.sessionUsedPct || 0}%"></div></div>
-              <span class="ai-q-sub">⏱️ ${escapeHtml(sReset)}</span>
-            </div>
-            <div class="ai-q-box">
-              <div class="ai-q-top">
-                <span class="ai-q-title">Todos os modelos (Semanal)</span>
-                <span class="ai-q-val">${c.weeklyUsedPct || 0}% usado</span>
-              </div>
-              <div class="ai-q-bar"><div class="ai-q-fill claude" style="width:${c.weeklyUsedPct || 0}%"></div></div>
-              <span class="ai-q-sub">📅 ${escapeHtml(wReset)}</span>
-            </div>
-          `;
-          localMeta.textContent = `💻 Claude CLI 5h: ${formatTokens(c.local5hTokens || 0)}`;
-        } else if (selectedAiProvider === 'gemini') {
-          if (card) card.style.setProperty('--card-accent', '#60a5fa');
-          const g = latestAiQuotas.gemini || {};
-          badge.textContent = g.plan || 'PRO';
-          const sReset = g.sessionResetAt
-            ? `${formatResetClock(g.sessionResetAt)}: redefinido (em ${formatResetCountdown(g.sessionResetAt)})`
-            : 'Uso atual livre';
-          const wReset = g.weeklyResetAt
-            ? `${formatResetClock(g.weeklyResetAt, true)}: redefinido`
-            : 'Semanal livre';
+        const w5 = data.window5h || {};
+        const day = data.today || {};
+        const maxRef = Math.max(1, day.total || 0, w5.total || 0);
+        const pct5h = w5.total > 0 ? Math.max(6, Math.round((w5.total / maxRef) * 100)) : 0;
+        const pctDay = day.total > 0 ? 100 : 0;
+        const fillClass = isClaude ? 'claude' : 'gemini';
 
-          view.innerHTML = `
-            <div class="ai-q-box">
-              <div class="ai-q-top">
-                <span class="ai-q-title">Uso atual</span>
-                <span class="ai-q-val">Usado: ${g.sessionUsedPct || 0}%</span>
-              </div>
-              <div class="ai-q-bar"><div class="ai-q-fill gemini" style="width:${g.sessionUsedPct || 0}%"></div></div>
-              <span class="ai-q-sub">⏱️ ${escapeHtml(sReset)}</span>
-            </div>
-            <div class="ai-q-box">
-              <div class="ai-q-top">
-                <span class="ai-q-title">Limite semanal</span>
-                <span class="ai-q-val">Usado: ${g.weeklyUsedPct || 0}%</span>
-              </div>
-              <div class="ai-q-bar"><div class="ai-q-fill gemini" style="width:${g.weeklyUsedPct || 0}%"></div></div>
-              <span class="ai-q-sub">📅 ${escapeHtml(wReset)}</span>
-            </div>
-          `;
-          localMeta.textContent = '✦ Gemini Web PRO (sincronizado)';
-        } else {
-          if (card) card.style.setProperty('--card-accent', '#10b981');
-          const ag = latestAiQuotas.antigravity || { gemini: {}, claudeGpt: {} };
-          const agG = ag.gemini || {};
-          const agC = ag.claudeGpt || {};
-          badge.textContent = 'ANTIGRAVITY';
+        badge.textContent = data.filesScanned
+          ? `🟢 ${data.filesScanned} SESSÃO(ÕES)`
+          : '🟢 LOCAL • AO VIVO';
 
-          view.innerHTML = `
-            <div class="ag-group-lbl">Gemini Models</div>
-            <div class="ag-ring-row">
-              <div class="ag-ring-meta">
-                <span class="ag-ring-title">Five Hour Limit Remaining</span>
-                <span class="ag-ring-sub">${agG.fiveHourResetAt ? `Renova em ${formatResetCountdown(agG.fiveHourResetAt)}` : 'Cheio'}</span>
-              </div>
-              <div class="ag-ring-right">
-                <span class="ag-ring-pct">${agG.fiveHourRemainingPct ?? 100}%</span>
-                ${renderMiniRingSvg(agG.fiveHourRemainingPct ?? 100, '#22c55e')}
-              </div>
+        const stat4Label = isClaude ? '✍️ Cache Write' : '🔁 Turnos (5h)';
+        const stat4Val = isClaude ? formatTokens(w5.cacheCreate) : String(w5.requests || 0);
+
+        view.innerHTML = `
+          <div class="ai-q-box">
+            <div class="ai-q-top">
+              <span class="ai-q-title">⚡ Últimas 5h (real no PC)</span>
+              <span class="ai-q-val">${formatTokens(w5.total)} tokens${w5.requests ? ` • ${w5.requests} turnos` : ''}</span>
             </div>
-            <div class="ag-ring-row">
-              <div class="ag-ring-meta">
-                <span class="ag-ring-title">Weekly Limit Remaining</span>
-                <span class="ag-ring-sub">${agG.weeklyResetAt ? `Renova em ${formatResetCountdown(agG.weeklyResetAt)}` : 'Cheio'}</span>
-              </div>
-              <div class="ag-ring-right">
-                <span class="ag-ring-pct">${agG.weeklyRemainingPct ?? 100}%</span>
-                ${renderMiniRingSvg(agG.weeklyRemainingPct ?? 100, '#22c55e')}
-              </div>
+            <div class="ai-q-bar"><div class="ai-q-fill ${fillClass}" style="width:${pct5h}%"></div></div>
+          </div>
+          <div class="ai-q-box">
+            <div class="ai-q-top">
+              <span class="ai-q-title">📅 Hoje (real no PC)</span>
+              <span class="ai-q-val">${formatTokens(day.total)} tokens${day.requests ? ` • ${day.requests} turnos` : ''}</span>
             </div>
-            <div class="ag-group-lbl">Claude &amp; GPT Models</div>
-            <div class="ag-ring-row">
-              <div class="ag-ring-meta">
-                <span class="ag-ring-title">5h / Semanal Remaining</span>
-                <span class="ag-ring-sub">5h: ${agC.fiveHourRemainingPct ?? 100}% • Semanal: ${agC.weeklyRemainingPct ?? 100}%</span>
-              </div>
-              <div class="ag-ring-right">
-                <span class="ag-ring-pct">${agC.fiveHourRemainingPct ?? 100}%</span>
-                ${renderMiniRingSvg(agC.fiveHourRemainingPct ?? 100, '#10b981')}
-              </div>
-            </div>
-          `;
-          localMeta.textContent = `💻 AG Local 5h: ${formatTokens(ag.local5hTokens || 0)}`;
-        }
+            <div class="ai-q-bar"><div class="ai-q-fill ${fillClass}" style="width:${pctDay}%"></div></div>
+          </div>
+          <div class="token-breakdown">
+            <div class="mini-stat"><span>📥 Input (5h)</span><strong>${formatTokens(w5.input)}</strong></div>
+            <div class="mini-stat"><span>📤 Output (5h)</span><strong>${formatTokens(w5.output)}</strong></div>
+            <div class="mini-stat"><span>⚡ Cache Read</span><strong>${formatTokens(w5.cacheRead)}</strong></div>
+            <div class="mini-stat"><span>${stat4Label}</span><strong>${stat4Val}</strong></div>
+          </div>
+        `;
+
+        localMeta.textContent = isClaude
+          ? '💻 Leitura direta de ~/.claude/projects (sem estimativa de cota)'
+          : '💻 Leitura direta de ~/.gemini/antigravity/brain (sem estimativa)';
       }
-
-      // Calibration Modal logic
-      const calBackdrop = document.getElementById('calModalBackdrop');
-      function openCalibrateModal() {
-        if (!latestAiQuotas) return;
-        const t = document.getElementById('calModalTitle');
-        const l1 = document.getElementById('calLbl1');
-        const l2 = document.getElementById('calLbl2');
-        const v1 = document.getElementById('calVal1');
-        const v2 = document.getElementById('calVal2');
-
-        if (selectedAiProvider === 'claude') {
-          t.textContent = '🎯 Calibrar Claude (Team)';
-          l1.textContent = 'Sessão atual (% usado)';
-          l2.textContent = 'Semanal (% usado)';
-          v1.value = latestAiQuotas.claude.sessionUsedPct || 0;
-          v2.value = latestAiQuotas.claude.weeklyUsedPct || 0;
-        } else if (selectedAiProvider === 'gemini') {
-          t.textContent = '🎯 Calibrar Gemini (PRO)';
-          l1.textContent = 'Uso atual (% usado)';
-          l2.textContent = 'Limite semanal (% usado)';
-          v1.value = latestAiQuotas.gemini.sessionUsedPct || 0;
-          v2.value = latestAiQuotas.gemini.weeklyUsedPct || 0;
-        } else {
-          t.textContent = '🎯 Calibrar Antigravity (Gemini)';
-          l1.textContent = '5h Limit Remaining (%)';
-          l2.textContent = 'Weekly Limit Remaining (%)';
-          v1.value = latestAiQuotas.antigravity.gemini.fiveHourRemainingPct ?? 100;
-          v2.value = latestAiQuotas.antigravity.gemini.weeklyRemainingPct ?? 100;
-        }
-        calBackdrop.classList.add('open');
-      }
-
-      function closeCalibrateModal() { calBackdrop.classList.remove('open'); }
-      document.getElementById('aiCalibrateBtn').addEventListener('click', openCalibrateModal);
-      document.getElementById('calCloseBtn').addEventListener('click', closeCalibrateModal);
-      document.getElementById('calCancelBtn').addEventListener('click', closeCalibrateModal);
-      document.getElementById('calSaveBtn').addEventListener('click', async () => {
-        const val1 = Math.max(0, Math.min(100, Number(document.getElementById('calVal1').value) || 0));
-        const val2 = Math.max(0, Math.min(100, Number(document.getElementById('calVal2').value) || 0));
-        const payload = selectedAiProvider === 'antigravity'
-          ? { provider: 'antigravity', fiveHourRemainingPct: val1, weeklyRemainingPct: val2 }
-          : { provider: selectedAiProvider, sessionUsedPct: val1, weeklyUsedPct: val2 };
-        try {
-          const res = await fetch('/api/ai-quota', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-          const d = await res.json();
-          if (d.aiQuotas) {
-            latestAiQuotas = d.aiQuotas;
-            renderAiUsageCard();
-          }
-          closeCalibrateModal();
-          showToast('✅ Cota calibrada!');
-        } catch {
-          showToast('❌ Erro ao calibrar', true);
-        }
-      });
 
       // ---------------- Telemetry ----------------
       function renderTelemetry(payload) {
@@ -3164,13 +2980,10 @@
 
         if (claude) latestAiData.claude = claude;
         if (antigravity) latestAiData.antigravity = antigravity;
-        if (payload.aiQuotas) {
-          latestAiQuotas = payload.aiQuotas;
-          const agRem = latestAiQuotas.antigravity && latestAiQuotas.antigravity.gemini
-            ? latestAiQuotas.antigravity.gemini.fiveHourRemainingPct
-            : 100;
-          const clUsed = latestAiQuotas.claude ? latestAiQuotas.claude.sessionUsedPct : 0;
-          document.getElementById('claudeMiniPill').textContent = `💎 AG: ${agRem}% • 🧠 ${clUsed}%`;
+        if (claude || antigravity) {
+          const agTok = antigravity && antigravity.window5h ? antigravity.window5h.total : 0;
+          const clTok = claude && claude.window5h ? claude.window5h.total : 0;
+          document.getElementById('claudeMiniPill').textContent = `💎 AG: ${formatTokens(agTok)} • 🧠 ${formatTokens(clTok)}`;
           renderAiUsageCard();
         }
       }
