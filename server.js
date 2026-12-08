@@ -46,13 +46,26 @@ function expandEnv(str) {
   return str.replace(/%([^%]+)%/g, (_, key) => process.env[key] || `%${key}%`);
 }
 
+function findMachineOverride(overrides, hostname) {
+  if (!overrides || typeof overrides !== 'object') return {};
+  if (overrides[hostname]) return overrides[hostname];
+  const lower = String(hostname || '').toLowerCase();
+  const key = Object.keys(overrides).find((k) => k.toLowerCase() === lower);
+  return key ? overrides[key] : {};
+}
+
 function loadConfig() {
   const srcPath = fs.existsSync(CONFIG_PATH) ? CONFIG_PATH : CONFIG_EXAMPLE_PATH;
   const raw = JSON.parse(fs.readFileSync(srcPath, 'utf8'));
-  const override = (raw.machineOverrides && raw.machineOverrides[HOSTNAME]) || {};
+  const override = findMachineOverride(raw.machineOverrides, HOSTNAME);
+  const shortcutOverrides = override.shortcutOverrides || {};
+  const shortcuts = (raw.shortcuts || []).map((s) =>
+    shortcutOverrides[s.id] ? { ...s, ...shortcutOverrides[s.id] } : s
+  );
   const merged = {
     ...raw,
     ...override,
+    shortcuts,
     hostname: HOSTNAME,
     pcName: override.pcName || raw.pcName || HOSTNAME
   };
@@ -176,24 +189,37 @@ function getSystemMetrics() {
   return sys;
 }
 
-// ---------------- Running Apps Detection ----------------
+// ---------------- Running Apps Detection (Interactive Session > 0 PIDs) ----------------
 let runningApps = {};
+let runningAppPids = {};
 
 function pollRunningApps() {
-  exec('tasklist /FO CSV /NH', { windowsHide: true, timeout: 3500 }, (err, stdout) => {
+  execFile('tasklist.exe', ['/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 4000, maxBuffer: 2 * 1024 * 1024 }, (err, stdout) => {
     if (err || !stdout) return;
-    const procs = new Set();
+    const pidsByName = new Map();
     for (const line of stdout.split(/\r?\n/)) {
-      const m = line.match(/^"([^"]+)"/);
-      if (m) procs.add(m[1].toLowerCase());
+      if (!line || line[0] !== '"') continue;
+      const parts = line.split('","');
+      if (parts.length < 4) continue;
+      const procName = parts[0].replace(/^"/, '').toLowerCase();
+      const pid = parts[1].trim();
+      const sessionName = (parts[2] || '').toLowerCase();
+      const sessionNum = parseInt(parts[3], 10);
+      if (sessionName === 'services' || sessionNum === 0) continue;
+      if (!pidsByName.has(procName)) pidsByName.set(procName, []);
+      pidsByName.get(procName).push(pid);
     }
     const next = {};
+    const nextPids = {};
     for (const s of (config.shortcuts || [])) {
       if (s.processName) {
-        next[s.id] = procs.has(s.processName.toLowerCase());
+        const list = pidsByName.get(s.processName.toLowerCase()) || [];
+        next[s.id] = list.length > 0;
+        nextPids[s.id] = list;
       }
     }
     runningApps = next;
+    runningAppPids = nextPids;
   });
 }
 
@@ -521,9 +547,32 @@ let adbConnected = false;
 let whatsappState = { adbConnected: false, count: 0, items: [] };
 let seenWaKeys = new Set();
 
+function resolveAdbPath() {
+  const localAppData = process.env.LOCALAPPDATA || '';
+  const candidates = [];
+  if (localAppData) {
+    const wingetPkgs = path.join(localAppData, 'Microsoft', 'WinGet', 'Packages');
+    try {
+      for (const d of fs.readdirSync(wingetPkgs)) {
+        if (d.startsWith('Google.PlatformTools')) {
+          candidates.push(path.join(wingetPkgs, d, 'platform-tools', 'adb.exe'));
+        }
+      }
+    } catch {}
+    candidates.push(path.join(localAppData, 'Android', 'Sdk', 'platform-tools', 'adb.exe'));
+  }
+  candidates.push('C:\\platform-tools\\adb.exe');
+  for (const p of candidates) {
+    try { if (fs.existsSync(p)) return p; } catch {}
+  }
+  return 'adb';
+}
+
+const ADB_BIN = resolveAdbPath();
+
 function runAdb(args, timeoutMs = 6000) {
   return new Promise((resolve) => {
-    execFile('adb', args, { windowsHide: true, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
+    execFile(ADB_BIN, args, { windowsHide: true, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
       resolve({ ok: !err, stdout: stdout || '', stderr: stderr || '' });
     });
   });
@@ -541,7 +590,12 @@ async function pollAdbAndWhatsapp() {
       await runAdb(['reverse', `tcp:${PHONE_PORT}`, `tcp:${PORT}`]);
     }
 
-    // Read WhatsApp & WA Business notifications
+    // Read WhatsApp & WA Business notifications only when a panel client is connected
+    if (sseClients.size === 0) {
+      whatsappState = { ...whatsappState, adbConnected: true };
+      return;
+    }
+
     const notif = await runAdb(['shell', 'dumpsys', 'notification', '--noredact'], 5000);
     if (notif.ok && notif.stdout) {
       const items = parseWhatsappNotifications(notif.stdout);
@@ -749,17 +803,50 @@ async function executeAction(actionId, toggle) {
     return { ok: true, state: 'locked', label: shortcut.label };
   }
 
-  // Toggle close if already running
+  // Toggle close if already running (exact interactive Session > 0 PIDs only)
   if (toggle && shortcut.processName && runningApps[actionId] && actionId !== 'explorer') {
-    execFile('taskkill', ['/IM', shortcut.processName, '/T'], { windowsHide: true }, () => {
-      setTimeout(pollRunningApps, 700);
-    });
+    const pids = runningAppPids[actionId] || [];
+    if (pids.length > 0) {
+      const pidArgs = [];
+      for (const pid of pids) pidArgs.push('/PID', pid);
+      execFile('taskkill.exe', [...pidArgs, '/T'], { windowsHide: true, timeout: 3000 }, (err) => {
+        if (err) {
+          execFile('taskkill.exe', [...pidArgs, '/T', '/F'], { windowsHide: true, timeout: 3000 }, () => {
+            setTimeout(pollRunningApps, 500);
+          });
+        } else {
+          setTimeout(() => {
+            execFile('taskkill.exe', [...pidArgs, '/T', '/F'], { windowsHide: true, timeout: 3000 }, () => {
+              setTimeout(pollRunningApps, 400);
+            });
+          }, 650);
+        }
+      });
+    } else {
+      execFile('taskkill.exe', ['/IM', shortcut.processName, '/T', '/F'], { windowsHide: true }, () => {
+        setTimeout(pollRunningApps, 600);
+      });
+    }
     runningApps[actionId] = false;
     return { ok: true, state: 'closed', label: shortcut.label };
   }
 
-  // Open app / folder / URL
-  if (shortcut.appId) {
+  // Open Chrome App ID, Chrome App URL, Store AppID, or exe/folder/URL
+  if (shortcut.chromeAppId) {
+    const proxy = ['C:\\Program Files\\Google\\Chrome\\Application\\chrome_proxy.exe', 'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome_proxy.exe'].find((p) => fs.existsSync(p));
+    if (proxy) {
+      spawn(proxy, ['--profile-directory=Default', `--app-id=${shortcut.chromeAppId}`], { windowsHide: true, detached: true, stdio: 'ignore' }).unref();
+    } else {
+      launchTarget('chrome');
+    }
+  } else if (shortcut.chromeAppUrl) {
+    const chrome = ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe'].find((p) => fs.existsSync(p));
+    if (chrome) {
+      spawn(chrome, [`--app=${shortcut.chromeAppUrl}`], { windowsHide: true, detached: true, stdio: 'ignore' }).unref();
+    } else {
+      launchTarget(shortcut.chromeAppUrl);
+    }
+  } else if (shortcut.appId) {
     launchTarget(`shell:AppsFolder\\${shortcut.appId}`);
   } else if (shortcut.command) {
     const target = expandEnv(shortcut.command);
@@ -819,6 +906,8 @@ const server = http.createServer(async (req, res) => {
     });
     res.write(': connected\n\n');
     sseClients.add(res);
+    hwMonitor.setActive(true);
+    pollRunningApps();
 
     // Push immediate initial state
     res.write(`event: telemetry\ndata: ${JSON.stringify({
@@ -831,7 +920,10 @@ const server = http.createServer(async (req, res) => {
     })}\n\n`);
     res.write(`event: hook_sync\ndata: ${JSON.stringify({ pending: pendingHooks, history: hookHistory })}\n\n`);
 
-    req.on('close', () => sseClients.delete(res));
+    req.on('close', () => {
+      sseClients.delete(res);
+      if (sseClients.size === 0) hwMonitor.setActive(false);
+    });
     return;
   }
 
@@ -1039,12 +1131,12 @@ setInterval(() => {
       aiQuotas: computeLiveAiQuotas()
     });
   }
-}, 1500);
+}, 2000);
 
-setInterval(pollRunningApps, 4000);
-setInterval(pollAiUsage, 10000);
-setInterval(pollAdbAndWhatsapp, 5000);
+setInterval(() => { if (sseClients.size > 0) pollRunningApps(); }, 8000);
+setInterval(pollAiUsage, 15000);
+setInterval(pollAdbAndWhatsapp, 8000);
 
-server.listen(PORT, () => {
-  console.log(`[LZ Control Deck] Online em http://localhost:${PORT} (PC: ${HOSTNAME})`);
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`[LZ Control Deck] Online em http://localhost:${PORT} (PC: ${config.pcName} / ${HOSTNAME}, PhonePort: ${PHONE_PORT})`);
 });

@@ -15,6 +15,10 @@ function createHwMonitor() {
     updatedAt: null
   };
 
+  let active = false;
+  let child = null;
+  let restartTimer = null;
+
   function updateDiskSpaceNative() {
     try {
       if (typeof fs.statfsSync === 'function') {
@@ -28,9 +32,9 @@ function createHwMonitor() {
   }
 
   updateDiskSpaceNative();
-  setInterval(updateDiskSpaceNative, 30000);
+  setInterval(updateDiskSpaceNative, 60000);
 
-  // Single persistent hidden PowerShell worker (zero per-poll process spawn overhead!)
+  // Lightweight PowerShell worker: runs ONLY while a dashboard client is connected, polling every 10s
   const psScript = `
 $ErrorActionPreference = 'SilentlyContinue'
 $prevRx = 0; $prevTx = 0; $prevT = [DateTime]::UtcNow; $first = $true
@@ -39,7 +43,7 @@ while ($true) {
   $rx = ($stats | Measure-Object ReceivedBytes -Sum).Sum
   $tx = ($stats | Measure-Object SentBytes -Sum).Sum
   $now = [DateTime]::UtcNow
-  $dt = [Math]::Max(0.5, ($now - $prevT).TotalSeconds)
+  $dt = [Math]::Max(1, ($now - $prevT).TotalSeconds)
   $rxKbps = if (-not $first) { [Math]::Max(0, [Math]::Round((($rx - $prevRx) * 8) / 1000 / $dt, 1)) } else { 0 }
   $txKbps = if (-not $first) { [Math]::Max(0, [Math]::Round((($tx - $prevTx) * 8) / 1000 / $dt, 1)) } else { 0 }
   $prevRx = $rx; $prevTx = $tx; $prevT = $now; $first = $false
@@ -59,14 +63,23 @@ while ($true) {
     topRamProc = if ($topRam) { "$($topRam.ProcessName) ($([Math]::Round($topRam.WorkingSet64 / 1MB)) MB)" } else { "" }
   }
   Write-Output ($obj | ConvertTo-Json -Compress)
-  Start-Sleep -Seconds 3
+  Start-Sleep -Seconds 10
 }
 `;
 
-  let child = null;
+  function stopWorker() {
+    if (restartTimer) {
+      clearTimeout(restartTimer);
+      restartTimer = null;
+    }
+    if (child) {
+      try { child.kill(); } catch {}
+      child = null;
+    }
+  }
 
   function startWorker() {
-    if (process.platform !== 'win32') return;
+    if (process.platform !== 'win32' || !active || child) return;
     child = spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', psScript], {
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'ignore']
@@ -93,19 +106,29 @@ while ($true) {
 
     child.on('exit', () => {
       child = null;
-      setTimeout(startWorker, 10000);
+      if (active) {
+        restartTimer = setTimeout(startWorker, 15000);
+      }
     });
   }
 
-  startWorker();
+  function setActive(isActive) {
+    const next = Boolean(isActive);
+    if (next === active) return;
+    active = next;
+    if (active) {
+      startWorker();
+    } else {
+      stopWorker();
+    }
+  }
 
   return {
     getMetrics: () => ({ ...latest }),
+    setActive,
     stop: () => {
-      if (child) {
-        try { child.kill(); } catch {}
-        child = null;
-      }
+      active = false;
+      stopWorker();
     }
   };
 }

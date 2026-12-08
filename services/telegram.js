@@ -29,6 +29,8 @@ function createTelegramService(opts = {}) {
 
   // Map<requestId, { messages: Array<{ messageId: number, baseHtml: string }>, timer: NodeJS.Timeout | null }>
   const tracked = new Map();
+  // Tracks early resolutions if user clicks on phone while sendMessage is still in-flight
+  const resolvedEarly = new Map();
   let pollingActive = false;
   let updateOffset = 0;
 
@@ -109,9 +111,28 @@ function createTelegramService(opts = {}) {
       reply_markup: buildApprovalKeyboard(hook.id)
     });
 
+    const msgId = res.ok && res.result && res.result.message_id ? res.result.message_id : null;
+
+    // Race-condition guard: if already decided on phone while sendMessage was in-flight, edit immediately & do NOT schedule escalation!
+    if (resolvedEarly.has(hook.id)) {
+      const early = resolvedEarly.get(hook.id);
+      resolvedEarly.delete(hook.id);
+      if (msgId) {
+        const statusLine = formatResolvedLine(early.decision, early.resolvedBy);
+        await tgCall('editMessageText', {
+          chat_id: chatId,
+          message_id: msgId,
+          text: `${baseHtml}\n\n${statusLine}`,
+          parse_mode: 'HTML',
+          reply_markup: { inline_keyboard: [] }
+        });
+      }
+      return { ok: Boolean(res.ok), messageId: msgId, alreadyResolved: true };
+    }
+
     const entry = tracked.get(hook.id) || { messages: [], timer: null };
-    if (res.ok && res.result && res.result.message_id) {
-      entry.messages.push({ messageId: res.result.message_id, baseHtml });
+    if (msgId) {
+      entry.messages.push({ messageId: msgId, baseHtml });
     }
 
     // Schedule urgent escalation alert if still pending after escalationSeconds
@@ -134,27 +155,31 @@ function createTelegramService(opts = {}) {
     }, escalationSeconds * 1000);
 
     tracked.set(hook.id, entry);
-    return { ok: Boolean(res.ok), messageId: res.result && res.result.message_id };
+    return { ok: Boolean(res.ok), messageId: msgId };
+  }
+
+  function formatResolvedLine(decision, resolvedBy) {
+    const hora = formatTimeBR();
+    const origem = resolvedBy === 'telegram' ? 'Telegram' : (resolvedBy === 'timeout' ? 'Timeout' : 'Painel LZ');
+    if (decision === 'allow') return `✅ <b>Permitido via ${origem} às ${hora}</b>`;
+    if (decision === 'ask') return `💻 <b>Enviado para o PC (${origem}) às ${hora}</b>`;
+    return `❌ <b>Negado via ${origem} às ${hora}</b>`;
   }
 
   async function notifyResolved(requestId, decision, resolvedBy = 'panel') {
     const entry = tracked.get(requestId);
-    if (!entry) return;
+    if (!entry) {
+      // Remember resolution briefly in case sendApprovalRequest is still in-flight
+      resolvedEarly.set(requestId, { decision, resolvedBy });
+      setTimeout(() => resolvedEarly.delete(requestId), 30000);
+      return;
+    }
     if (entry.timer) clearTimeout(entry.timer);
     tracked.delete(requestId);
 
     if (!enabled || !entry.messages.length) return;
 
-    const hora = formatTimeBR();
-    const origem = resolvedBy === 'telegram' ? 'Telegram' : (resolvedBy === 'timeout' ? 'Timeout' : 'Painel LZ');
-    let statusLine;
-    if (decision === 'allow') {
-      statusLine = `✅ <b>Permitido via ${origem} às ${hora}</b>`;
-    } else if (decision === 'ask') {
-      statusLine = `💻 <b>Enviado para o PC (${origem}) às ${hora}</b>`;
-    } else {
-      statusLine = `❌ <b>Negado via ${origem} às ${hora}</b>`;
-    }
+    const statusLine = formatResolvedLine(decision, resolvedBy);
 
     await Promise.all(entry.messages.map((m) =>
       tgCall('editMessageText', {
