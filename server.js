@@ -602,11 +602,26 @@ async function pollAdbAndWhatsapp() {
     if (notif.ok && notif.stdout) {
       const items = parseWhatsappNotifications(notif.stdout);
       const prevKeys = new Set(seenWaKeys);
+      const isInitialScan = seenWaKeys.size === 0;
+      const vipWatch = Array.isArray(config.whatsappVipWatch) ? config.whatsappVipWatch : [];
+      const normalize = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const isVipSender = (sender) => {
+        if (!vipWatch.length) return false;
+        const normSender = normalize(sender);
+        return vipWatch.some((name) => {
+          const n = normalize(name).trim();
+          return n && normSender.includes(n);
+        });
+      };
+
       let newest = null;
       for (const it of items) {
         const key = `${it.pkg}|${it.sender}|${it.message}`;
-        if (!prevKeys.has(key) && seenWaKeys.size > 0) {
+        if (!prevKeys.has(key) && !isInitialScan) {
           newest = it;
+          if (isVipSender(it.sender)) {
+            telegram.sendWhatsappVipAlert(it).catch(() => {});
+          }
         }
         seenWaKeys.add(key);
       }

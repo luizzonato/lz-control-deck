@@ -282,11 +282,31 @@ function createTelegramService(opts = {}) {
     });
   }
 
+  async function sendWhatsappVipAlert(item) {
+    if (!enabled || !item) return { ok: false, disabled: !enabled };
+    const hora = formatTimeBR(item.timestamp ? new Date(item.timestamp) : new Date());
+    const text = [
+      `💬 <b>VIP WhatsApp — Mensagem Importante</b>`,
+      '',
+      `👤 <b>De:</b> ${escapeHtml(item.sender || 'Contato VIP')}`,
+      `📱 <b>App:</b> ${escapeHtml(item.app || 'WhatsApp')}  •  🕒 ${hora}`,
+      `💻 <b>Via:</b> <code>${escapeHtml(hostname)}</code>`,
+      '',
+      `<blockquote>${escapeHtml(String(item.message || '').slice(0, 1200))}</blockquote>`
+    ].join('\n');
+    return tgCall('sendMessage', {
+      chat_id: chatId,
+      text,
+      parse_mode: 'HTML'
+    });
+  }
+
   return {
     enabled,
     escalationSeconds,
     sendApprovalRequest,
     sendSystemAlert,
+    sendWhatsappVipAlert,
     notifyResolved,
     startPolling,
     stopPolling,

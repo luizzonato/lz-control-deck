@@ -2,6 +2,7 @@
   "port": 3333,
   "phonePort": 3000,
   "pcName": null,
+  "whatsappVipWatch": [],
   "quickActions": [
     "vscode",
     "terminal",

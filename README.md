@@ -39,8 +39,9 @@
     - Respondeu no **Telegram** (fora da mesa, pelo celular de bolso)? Destrava o agente imediatamente e limpa o popup do LZ Control Deck via SSE.
     - Respondeu no **LZ Control Deck** (na mesa)? Destrava o agente, cancela o timer de alerta e edita a mensagem no Telegram removendo os botões (`✅ Permitido via Painel LZ às HH:MM`).
   - **Escalonamento automático:** se um pedido ficar sem resposta por `TELEGRAM_ESCALATION_SECONDS` (padrão `60s`), o bot dispara um alerta urgente (`🚨 APROVAÇÃO PENDENTE HÁ 60s`) repetindo o comando e os botões.
-- **💬 WhatsApp & WA Business ao Vivo:**
+- **💬 WhatsApp & WA Business ao Vivo + Alerta VIP no Telegram:**
   - Lê notificações em tempo real do Android conectado via ADB (compatível com Android 16 / HyperOS), exibindo badge de não lidas, heads-up banner ao vivo e atalho para abrir o app no celular ou WhatsApp Web no PC.
+  - **Monitoramento VIP (`whatsappVipWatch` em `config.json`):** quando chega mensagem de contatos prioritários configurados, encaminha automaticamente um alerta instantâneo no Bot do Telegram com remetente, horário e prévia da mensagem.
 - **🔌 Auto-Bridge USB (`adb reverse`) Multi-PC:**
   - O PWA no celular aponta sempre para `http://localhost:3000`.
   - O servidor no PC monitora a conexão USB a cada 5s e mantém automaticamente `adb reverse tcp:3000 tcp:<PORTA_PC>`. Plugou em outro notebook? Conecta sozinho, sem trocar IP!
