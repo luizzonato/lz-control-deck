@@ -460,11 +460,12 @@ function computeLiveAiQuotas() {
     dirty = true;
   }
 
-  // Compute live deltas since last calibration/reset
+  // Compute live deltas since last calibration/reset (capped so local estimate never inflates to fake 100%)
   const clBase = Number(cl.baseLocalTokens5h || 0);
   const clDeltaTok = Math.max(0, clWeightedTok - clBase);
-  const clDelta5h = Math.floor(clDeltaTok / (cl.tokensPerPct5h || 150000));
-  const clDeltaWk = Math.floor(clDeltaTok / ((cl.tokensPerPct5h || 150000) * 6));
+  const clRate = Math.max(800000, Number(cl.tokensPerPct5h || 800000));
+  const clDelta5h = Math.min(15, Math.floor(clDeltaTok / clRate));
+  const clDeltaWk = Math.min(5, Math.floor(clDeltaTok / (clRate * 6)));
   if (!cl.sessionResetAt && clDeltaTok > 5000) {
     cl.sessionResetAt = new Date(now + FIVE_H_MS).toISOString();
     dirty = true;
@@ -472,8 +473,9 @@ function computeLiveAiQuotas() {
 
   const agBase = Number(ag.baseLocalTokens5h || 0);
   const agDeltaTok = Math.max(0, agLocalTok - agBase);
-  const agDelta5h = Math.floor(agDeltaTok / (ag.tokensPerPct5h || 40000));
-  const agDeltaWk = Math.floor(agDeltaTok / ((ag.tokensPerPct5h || 40000) * 5));
+  const agRate = Math.max(120000, Number(ag.tokensPerPct5h || 120000));
+  const agDelta5h = Math.min(15, Math.floor(agDeltaTok / agRate));
+  const agDeltaWk = Math.min(5, Math.floor(agDeltaTok / (agRate * 5)));
   if (!agG.fiveHourResetAt && agDeltaTok > 5000) {
     agG.fiveHourResetAt = new Date(now + FIVE_H_MS).toISOString();
     dirty = true;

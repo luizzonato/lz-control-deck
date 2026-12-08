@@ -19,9 +19,15 @@
   }
 
   function extractClaude(text) {
-    // Matches both PT-BR ("Sessão atual ... 11% usado", "Todos os modelos ... 2% usado") and EN
-    const sessionMatch = text.match(/(?:Sess[aã]o atual|Current session)[\s\S]{0,220}?(\d{1,3})%\s*(?:usado|used)/i);
-    const weeklyMatch = text.match(/(?:Todos os modelos|All models|Limites semanais|Weekly limits)[\s\S]{0,280}?(\d{1,3})%\s*(?:usado|used)/i);
+    // Matches full /settings/usage page ("Sessão atual ... 11% usado") AND compact popover ("Limite de 5 horas Redefine às 14:00 42%")
+    const sessionMatch =
+      text.match(/(?:Sess[aã]o atual|Current session)[\s\S]{0,220}?(\d{1,3})%\s*(?:usado|used)/i) ||
+      text.match(/(?:Limite de 5 horas|5-hour limit)[\s\S]{0,120}?(\d{1,3})%/i);
+
+    const weeklyMatch =
+      text.match(/(?:Todos os modelos|All models|Limites semanais|Weekly limits)[\s\S]{0,280}?(\d{1,3})%\s*(?:usado|used)/i) ||
+      text.match(/(?:Semanal\s*[·•\-]\s*todos os modelos|Weekly\s*[·•\-]\s*all models)[\s\S]{0,120}?(\d{1,3})%/i);
+
     if (!sessionMatch && !weeklyMatch) return null;
 
     const resetMatch = text.match(/(?:Redefine [àa]s|Resets at)\s*(\d{1,2}:\d{2})/i);
